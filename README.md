@@ -14,8 +14,8 @@ Design rules and decisions: [docs/DECISIONS.md](docs/DECISIONS.md).
 | 5 | Kitchen (KOT/KDS) | **Done** |
 | 6 | Splits/merges, returns/refunds, credit, loyalty, reservations | **Done** |
 | 7 | Expenses, employees, attendance, shifts, P&L | **Done** |
-| 8 | Dashboard and reports | Next |
-| 9 | QR menu / ordering | |
+| 8 | Dashboard and reports | **Done** |
+| 9 | QR menu / ordering | **Done** |
 | 10 | Backup/restore, hardening, packaging | |
 
 Requires Python 3.11+ and PostgreSQL 14+.
@@ -65,6 +65,10 @@ app/services/pos.py        order building, pricing (tax/discount/service charge)
 app/services/cash.py       cash register sessions (append-only cash_movements ledger)
 app/services/kitchen.py    KOT firing, ticket lifecycle, station grouping
 app/core/events.py         in-process SSE pub/sub for the live kitchen display
+app/services/qr.py          QR menu: tokens, public ordering, approval, table calls
+app/services/dashboard.py   live dashboard figures and daily trend series
+app/services/report_defs.py 39 reports behind one registry (filters, sort, totals)
+app/services/report_export.py CSV / Excel / PDF export for any report
 app/services/refunds.py    partial/full refunds, priced from the original sale's snapshot
 app/services/customer_ledger.py  customer credit ledger (same pattern as the supplier ledger)
 app/services/loyalty.py    points earn/redeem/clawback, append-only ledger

@@ -1,0 +1,65 @@
+{% set pl = dash.pl %}{% set live = dash.live %}
+<form class="filters" method="get">
+  <div class="field"><label for="d-from">From</label><input id="d-from" type="date" name="from" value="{{ dash.date_from }}"></div>
+  <div class="field"><label for="d-to">To</label><input id="d-to" type="date" name="to" value="{{ dash.date_to }}"></div>
+  <div class="field"><label for="d-branch">Branch</label><select id="d-branch" name="branch_id"><option value="">All branches</option>
+    {% for b in allowed_branches %}<option value="{{ b.id }}" {% if dash.branch_id == b.id %}selected{% endif %}>{{ b.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="d-cat">Category</label><select id="d-cat" name="category_id"><option value="">All</option>
+    {% for c in dash.categories %}<option value="{{ c.id }}" {% if dash.filters.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="d-item">Product</label><select id="d-item" name="item_id"><option value="">All</option>
+    {% for i in dash["items"] %}<option value="{{ i.id }}" {% if dash.filters.item_id == i.id %}selected{% endif %}>{{ i.name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="d-emp">Employee</label><select id="d-emp" name="user_id"><option value="">All</option>
+    {% for u in dash.users %}<option value="{{ u.id }}" {% if dash.filters.user_id == u.id %}selected{% endif %}>{{ u.full_name }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="d-type">Order type</label><select id="d-type" name="order_type"><option value="">All</option>
+    {% for v, label in (('dine_in','Dine-in'),('takeaway','Takeaway'),('delivery','Delivery')) %}<option value="{{ v }}" {% if dash.filters.order_type == v %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="d-pay">Payment</label><select id="d-pay" name="method"><option value="">All</option>
+    {% for v, label in (('cash','Cash'),('card','Card'),('bank_transfer','Bank transfer'),('mobile_wallet','Mobile wallet'),('other','Other')) %}<option value="{{ v }}" {% if dash.filters.method == v %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+  <button class="btn" type="submit">Apply</button>
+</form>
+{% if dash.sales_filtered %}<div class="banner">Showing sales figures for the chosen filters only{% if dash.product_filtered %} (amounts exclude tax){% endif %}. Expenses, purchases and net profit cover the whole business, so they are not shown while a filter is on.</div>{% endif %}
+
+<h2>Sales {{ 'today' if dash.date_from == dash.date_to else 'in this period' }}</h2>
+<div class="kpis">
+  <div class="kpi"><div class="label">Net sales</div><div class="value">{{ pl.net_sales }}</div><div class="sub">{{ pl.refunds }} refunded</div></div>
+  <div class="kpi"><div class="label">Orders</div><div class="value">{{ pl.order_count }}</div></div>
+  {% if dash.include_financial %}
+  <div class="kpi"><div class="label">Expenses</div><div class="value">{{ pl.expenses if pl.expenses is not none else '—' }}</div></div>
+  <div class="kpi"><div class="label">Gross profit</div><div class="value">{{ pl.gross_profit }}</div><div class="sub">{{ pl.gross_margin_pct }}% margin</div></div>
+  <div class="kpi"><div class="label">Net profit</div><div class="value">{{ pl.net_profit if pl.net_profit is not none else '—' }}</div><div class="sub">{% if pl.net_margin_pct is not none %}{{ pl.net_margin_pct }}% of net sales{% else %}whole business only{% endif %}</div></div>
+  <div class="kpi"><div class="label">Food cost</div><div class="value">{{ pl.food_cost_pct }}%</div><div class="sub">{{ pl.cogs }} cost of goods</div></div>
+  <div class="kpi"><div class="label">Purchases</div><div class="value">{{ dash.purchases if dash.purchases is not none else '—' }}</div><div class="sub">supplier invoices</div></div>
+  {% endif %}
+</div>
+
+<h2>Right now</h2>
+<div class="kpis">
+  <div class="kpi"><a href="{{ url_for('floors.index') }}"><div class="label">Active tables</div><div class="value">{{ live.active_tables }}</div></a></div>
+  <div class="kpi"><a href="{{ url_for('orders.index') }}"><div class="label">Pending orders</div><div class="value">{{ live.pending_orders }}</div></a></div>
+  {% if can('qr.handle') %}<div class="kpi {{ 'warn' if live.qr_pending or live.table_calls }}"><a href="{{ url_for('qr.inbox') }}"><div class="label">QR orders waiting</div><div class="value">{{ live.qr_pending }}</div><div class="sub">{{ live.table_calls }} table call{{ '' if live.table_calls == 1 else 's' }}</div></a></div>{% endif %}
+  <div class="kpi"><div class="label">Kitchen orders</div><div class="value">{{ live.kitchen_orders }}</div></div>
+  <div class="kpi"><div class="label">Reservations today</div><div class="value">{{ live.reservations_today }}</div></div>
+  <div class="kpi {{ 'warn' if live.low_stock }}"><a href="{{ url_for('reports.view', key='low_stock') }}"><div class="label">Low stock</div><div class="value">{{ live.low_stock }}</div></a></div>
+  <div class="kpi {{ 'bad' if live.out_of_stock }}"><a href="{{ url_for('reports.view', key='low_stock', status='out') }}"><div class="label">Out of stock</div><div class="value">{{ live.out_of_stock }}</div></a></div>
+  <div class="kpi {{ 'bad' if live.expired else 'warn' if live.expiring }}"><a href="{{ url_for('reports.view', key='expiry') }}"><div class="label">Expiring soon</div><div class="value">{{ live.expiring }}</div><div class="sub">{{ live.expired }} already expired</div></a></div>
+  <div class="kpi"><div class="label">Cash in registers</div><div class="value">{{ live.cash_balance }}</div><div class="sub">{{ live.open_registers }} open</div></div>
+  <div class="kpi"><div class="label">Customers owe</div><div class="value">{{ live.customer_outstanding }}</div></div>
+  {% if dash.include_financial %}<div class="kpi"><div class="label">Owed to suppliers</div><div class="value">{{ live.supplier_outstanding }}</div></div>{% endif %}
+</div>
+
+<div class="grid2" style="align-items:start">
+<div class="card"><h2>Trend</h2>
+  {% if dash.series %}<div class="bars" role="img" aria-label="Daily net sales and profit">
+    {% for r in dash.series %}<div class="day" title="{{ r.date }}: sales {{ r.net_sales }}{% if dash.include_financial and not dash.sales_filtered %}, expenses {{ r.expenses }}, profit {{ r.net_profit }}{% endif %}">
+      <div class="b sales" style="height:{{ r.sales_h }}%"></div>{% if dash.include_financial and not dash.sales_filtered %}<div class="b profit {{ 'neg' if r.net_profit < 0 }}" style="height:{{ r.profit_h }}%"></div><div class="b expense" style="height:{{ r.expense_h }}%"></div>{% endif %}</div>{% endfor %}</div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>Net sales</span>{% if dash.include_financial and not dash.sales_filtered %}<span><i style="background:#7FB7A4"></i>Net profit</span><span><i style="background:#C8893A"></i>Expenses</span>{% endif %}
+    <span>{{ dash.series[0].date }} – {{ dash.series[-1].date }}</span></div>{% endif %}
+</div>
+<div class="card"><h2>Top products</h2>
+  <div class="table-wrap"><table><thead><tr><th>Product</th><th class="num">Qty</th><th class="num">Net sales</th></tr></thead><tbody>
+  {% for t in dash.top_products %}<tr><td>{{ t.name }}</td><td class="num">{{ t.qty|round(0)|int }}</td><td class="num">{{ t.net }}</td></tr>
+  {% else %}<tr><td colspan="3" class="empty">No sales in this period.</td></tr>{% endfor %}</tbody></table></div>
+  <h3 style="margin-top:1rem">Payment methods</h3>
+  <table style="border:none"><tbody>{% for m, amt in dash.payment_methods %}<tr><td>{{ m.replace('_',' ')|capitalize }}</td><td class="num">{{ amt }}</td></tr>
+  {% else %}<tr><td class="muted">No payments.</td></tr>{% endfor %}</tbody></table>
+</div>
+</div>

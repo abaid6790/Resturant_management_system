@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Reports</h1><p>Every report is calculated live from your transactions, scoped to the branches you can see, and can be printed or exported.</p></div></div>
+<div class="grid2" style="align-items:start">
+{% for group, items in groups.items() %}
+<div class="card"><h2>{{ group }}</h2>
+  {% for d in items %}<p style="margin:.35rem 0"><a href="{{ url_for('reports.view', key=d.key) }}"><strong>{{ d.title }}</strong></a><br><span class="muted small">{{ d.description }}</span></p>{% endfor %}
+</div>
+{% endfor %}
+<div class="card"><h2>Summaries</h2>
+  {% if can('reports.financial') %}<p style="margin:.35rem 0"><a href="{{ url_for('reports.profit_and_loss') }}"><strong>Profit and loss</strong></a><br><span class="muted small">One-page P&amp;L for any period.</span></p>{% endif %}
+  <p style="margin:.35rem 0"><a href="{{ url_for('reports.daily_closing') }}"><strong>Daily closing</strong></a><br><span class="muted small">Sales, payments and cash registers for one day.</span></p>
+</div>
+</div>
+{% endblock %}

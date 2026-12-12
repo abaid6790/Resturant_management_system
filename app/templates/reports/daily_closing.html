@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Daily closing{% endblock %}
 {% block content %}
-<div class="page-head"><div><h1>Daily closing</h1><p>{{ on_date }}</p></div></div>
+<div class="page-head"><div><h1>Daily closing</h1><p>{{ on_date }}</p></div><div class="actions" style="margin:0"><button class="btn" type="button" onclick="window.print()">Print</button><a class="btn" href="{{ url_for('reports.view', key='closing_summary', **{'from': on_date, 'to': on_date}) }}">Export / more filters</a></div></div>
 <form class="filters" method="get">
   <div class="field"><label for="date">Date</label><input id="date" type="date" name="date" value="{{ on_date }}" onchange="this.form.submit()"></div>
   <div class="field"><label for="branch_id">Branch</label><select id="branch_id" name="branch_id" onchange="this.form.submit()"><option value="">All branches</option>

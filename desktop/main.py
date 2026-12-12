@@ -3,7 +3,7 @@ Desktop shell. Two modes:
   * standalone (default): starts the Flask server on a free localhost port, opens a window.
   * client:  --server-url http://192.168.1.10:8000  -> window only, for extra terminals / KDS.
 """
-from __future__ import annotations
+from __future__ import os
 
 import argparse
 import socket
@@ -53,7 +53,7 @@ def main() -> int:
         port = args.port or _free_port()
         wsgi_app = create_app()
         threading.Thread(
-            target=serve, args=(wsgi_app,), kwargs={"host": "127.0.0.1", "port": port}, daemon=True
+            target=serve, args=(wsgi_app,), kwargs={"host": os.environ.get("ERP_HOST", "127.0.0.1"), "port": port}, daemon=True
         ).start()
         url = f"http://127.0.0.1:{port}"
 

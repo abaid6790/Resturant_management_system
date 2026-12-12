@@ -92,6 +92,18 @@ REGISTRY: list[SettingDef] = [
                     "kitchen'. On: every item fires the moment it's added to the order."),
     SettingDef("kitchen.ticket_number_prefix", "Kitchen", "Kitchen ticket number prefix", "str",
                "KOT"),
+    SettingDef("qr.enabled", "QR menu", "Turn on the QR menu and ordering", "bool", False,
+               help="Off: the QR links stop working entirely (they show a not-found page)."),
+    SettingDef("qr.require_approval", "QR menu", "Staff must approve QR orders before they reach the kitchen",
+               "bool", True, help="On (recommended): a customer's order waits in the inbox until a waiter accepts it."),
+    SettingDef("qr.auto_fire", "QR menu", "Send accepted QR orders straight to the kitchen", "bool", True),
+    SettingDef("qr.base_url", "QR menu", "Public address printed in the QR codes", "str", "",
+               help="The address a customer's phone can reach, e.g. http://192.168.1.20:8000. "
+                    "Leave blank to use the address you are browsing from."),
+    SettingDef("qr.max_quantity", "QR menu", "Largest quantity of one item per QR order", "int", 20, min=1, max=200),
+    SettingDef("qr.max_lines", "QR menu", "Most different items in one QR order", "int", 25, min=1, max=100),
+    SettingDef("qr.max_pending_per_table", "QR menu", "Most waiting QR orders per table", "int", 3, min=1, max=20,
+               help="Stops one table from flooding the inbox."),
     SettingDef("returns.restock_by_default", "Returns", "Restock returned food by default", "bool",
                False,
                help="Off (recommended): returned food is written off. Each return can still "

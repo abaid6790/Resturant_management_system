@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}QR codes{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>QR codes</h1><p>One code per table. Print it and place it on the table.</p></div></div>
+{% if not enabled %}<div class="banner">The QR menu is switched off. Turn it on in Settings → QR menu before customers use these.</div>{% endif %}
+{% if local %}<div class="banner">These addresses only work on this computer. Customers' phones can't reach "localhost". In Settings → QR menu, set <strong>Public address</strong> to this computer's address on your network (for example http://192.168.1.20:8000), and start the app with the <code>ERP_HOST=0.0.0.0</code> environment variable so other devices can connect.</div>{% endif %}
+<div class="table-wrap"><table><thead><tr><th>Table</th><th>Address</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.table.name }}</td><td class="small">{{ r.url }}</td>
+  <td class="actions-cell"><a class="btn sm primary" href="{{ url_for('qr.print_code', table_id=r.table.id) }}" target="_blank" rel="noopener">Print</a>
+    <form method="post" action="{{ url_for('qr.regenerate', table_id=r.table.id) }}">{{ csrf() }}<button class="btn sm danger" type="submit" data-confirm="Make a new code for {{ r.table.name }}? Every printed copy of the old code will stop working.">New code</button></form></td></tr>
+{% else %}<tr><td colspan="3" class="empty">No tables yet. Add floors and tables first.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

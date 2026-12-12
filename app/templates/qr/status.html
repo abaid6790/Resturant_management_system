@@ -1,0 +1,15 @@
+{% extends "qr/public_base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}Your order{% endblock %}
+{% block head %}{% if refresh %}<meta http-equiv="refresh" content="10">{% endif %}{% endblock %}
+{% block content %}
+<h2>Your order</h2>
+{% if view.status == 'pending' %}<p><span class="pill warn">Waiting for a member of staff to confirm</span></p>
+{% elif view.status == 'accepted' %}<p><span class="pill ok">Confirmed</span></p>
+{% elif view.status == 'rejected' %}<p><span class="pill bad">Sorry, we couldn't take this order</span></p>{% if view.reject_reason %}<p>{{ view.reject_reason }}</p>{% endif %}
+{% else %}<p><span class="pill">Cancelled</span></p>{% endif %}
+<ul class="lines">{% for l in view.lines %}<li><span>{{ l.quantity }} × {{ l.name }}{% if l.mods %}<br><span class="muted">{{ l.mods|join(', ') }}</span>{% endif %}</span><span class="muted">{{ l.state }}</span></li>{% endfor %}</ul>
+{% if view.note %}<p class="muted">Your note: {{ view.note }}</p>{% endif %}
+{% if view.status == 'pending' %}<form method="post" action="{{ url_for('menu.cancel', token=table.qr_token, public_id=qr.public_id) }}">{{ csrf() }}<button class="btn danger" type="submit">Cancel this order</button></form>{% endif %}
+{% if refresh %}<p class="muted">This page updates by itself.</p>{% endif %}
+<p><a class="btn" href="{{ url_for('menu.show', token=table.qr_token) }}">{{ 'Order more' if view.status != 'pending' else 'Back to the menu' }}</a></p>
+{% endblock %}

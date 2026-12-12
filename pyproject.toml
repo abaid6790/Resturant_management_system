@@ -13,3 +13,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501"]
+"app/services/report_defs.py" = ["E501"]  # dense one-line report definitions
+"app/services/report_export.py" = ["E501"]
+"app/core/settings_registry.py" = ["E501"]  # long help strings
+"app/services/qr.py" = ["E501"]

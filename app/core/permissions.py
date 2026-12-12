@@ -30,6 +30,10 @@ CATALOG: dict[str, list[tuple[str, str, bool]]] = {
         ("kitchen.update", "Change order preparation status", False),
         ("kitchen.manage", "Manage kitchen stations", False),
     ],
+    "QR menu": [
+        ("qr.handle", "Accept or reject QR orders and answer table calls", False),
+        ("qr.manage", "Manage QR codes and which items appear on the QR menu", False),
+    ],
     "Menu and recipes": [
         ("products.view", "View products", False),
         ("products.manage", "Create and edit products", False),
@@ -115,7 +119,7 @@ DEFAULT_ROLES: dict[str, dict] = {
             "dashboard.", "pos.", "orders.", "tables.", "reservations.", "kitchen.", "products.view",
             "recipes.view", "inventory.", "suppliers.", "purchases.", "customers.", "loyalty.",
             "expenses.", "cash.", "reports.view", "reports.export", "employees.", "attendance.",
-            "shifts.", "users.view", "audit.view",
+            "shifts.", "users.view", "audit.view", "qr.",
             exclude=("purchases.pay",),
         ),
     },
@@ -124,13 +128,13 @@ DEFAULT_ROLES: dict[str, dict] = {
         "is_super": False,
         "permissions": ["dashboard.view", "pos.sell", "pos.hold", "pos.discount", "pos.transfer",
                         "pos.reprint", "tables.view", "reservations.view", "reservations.manage",
-                        "customers.view", "customers.manage", "cash.session", "kitchen.view"],
+                        "customers.view", "customers.manage", "cash.session", "kitchen.view", "qr.handle"],
     },
     "Waiter": {
         "description": "Takes dine-in orders and manages their tables.",
         "is_super": False,
         "permissions": ["pos.sell", "pos.hold", "pos.transfer", "tables.view",
-                        "reservations.view", "customers.view", "kitchen.view"],
+                        "reservations.view", "customers.view", "kitchen.view", "qr.handle"],
     },
     "Kitchen Staff": {
         "description": "Uses the kitchen display.", "is_super": False,

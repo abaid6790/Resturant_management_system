@@ -43,5 +43,6 @@ from .purchasing import (  # noqa: F401
     SupplierLedgerEntry,
     SupplierPayment,
 )
+from .qr import QrOrder, QrOrderLine, TableCall  # noqa: F401
 from .settings import Setting  # noqa: F401
 from .system import SchemaMeta  # noqa: F401

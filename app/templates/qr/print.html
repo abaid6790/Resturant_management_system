@@ -1,0 +1,11 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{{ table.name }} · QR code</title>
+<style>body{font:18px system-ui,sans-serif;text-align:center;margin:2rem}h1{font-size:2rem;margin:.2rem}p{color:#444}
+.code{display:inline-block;padding:1rem;border:2px solid #000;border-radius:12px;margin:1rem}.code svg{width:18rem;height:18rem}
+.url{font-size:.8rem;color:#666;word-break:break-all}.warn{background:#FFF4DA;padding:.6rem;border-radius:8px;font-size:.9rem}
+@media print{.noprint{display:none}}</style></head><body>
+<h1>{{ table.name }}</h1><p>Scan to see the menu and order</p>
+<div class="code">{{ svg|safe }}</div>
+<p class="url">{{ url }}</p>
+{% if local %}<p class="warn noprint">This code points at "localhost", which a customer's phone can't reach. Set the Public address in Settings first.</p>{% endif %}
+<p class="noprint"><button onclick="window.print()">Print</button></p>
+</body></html>

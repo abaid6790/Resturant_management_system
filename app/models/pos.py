@@ -60,6 +60,8 @@ class Table(TimestampMixin, db.Model):
     capacity: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
     status: Mapped[str] = mapped_column(String(12), default="available", server_default="available")
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Unguessable code printed in the table's QR. Rotating it invalidates every printed copy.
+    qr_token: Mapped[str | None] = mapped_column(String(64), unique=True)
 
     floor: Mapped[Floor] = relationship(back_populates="tables")
     branch = relationship("Branch")
@@ -123,6 +125,7 @@ class Order(TimestampMixin, db.Model):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     void_reason: Mapped[str | None] = mapped_column(String(255))
     is_held: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    source: Mapped[str] = mapped_column(String(8), default="pos", server_default="pos")  # pos | qr
     split_from_order_id: Mapped[int | None] = mapped_column(
         ForeignKey("orders.id", ondelete="SET NULL")
     )

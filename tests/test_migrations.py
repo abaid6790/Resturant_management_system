@@ -117,3 +117,18 @@ def test_finance_hr_migrations_are_reversible(db_app):
         tables = set(db.inspect(db.engine).get_table_names())
         assert {"expense_categories", "expenses", "employees", "attendance_records", "shifts",
                 "shift_assignments"} <= tables
+
+
+def test_qr_migrations_are_reversible(db_app):
+    with db_app.app_context():
+        downgrade(revision="0009")
+        tables = set(db.inspect(db.engine).get_table_names())
+        assert "qr_orders" not in tables and "table_calls" not in tables and "expenses" in tables
+        assert "qr_token" not in {c["name"] for c in db.inspect(db.engine).get_columns("tables")}
+        assert "menu_visible" not in {c["name"] for c in db.inspect(db.engine).get_columns("inventory_items")}
+        assert "source" not in {c["name"] for c in db.inspect(db.engine).get_columns("orders")}
+        upgrade()
+        tables = set(db.inspect(db.engine).get_table_names())
+        assert {"qr_orders", "qr_order_lines", "table_calls"} <= tables
+        assert "qr_token" in {c["name"] for c in db.inspect(db.engine).get_columns("tables")}
+        assert "menu_visible" in {c["name"] for c in db.inspect(db.engine).get_columns("inventory_items")}

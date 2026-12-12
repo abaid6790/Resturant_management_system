@@ -17,38 +17,69 @@ from app.core.money import D, money
 from app.extensions import db
 from app.models.expenses import Expense
 from app.models.inventory import StockMovement
-from app.models.pos import CashRegisterSession, Invoice, Payment, Refund, RefundLine
+from app.models.pos import CashRegisterSession, Invoice, Order, Payment, Refund, RefundLine
 
 
 def _branch_filter(stmt, column, actor, branch_id):
+    """Always restrict to the branches the actor may see; an explicit branch_id can only NARROW that.
+
+    (An earlier version returned `column == branch_id` on its own, so anyone could read another
+    branch's figures just by putting its id in the query string.)
+    """
     ids = allowed_branch_ids(actor)
-    if branch_id:
-        return stmt.where(column == branch_id)
     if ids is not None:
-        return stmt.where(column.in_(ids))
+        stmt = stmt.where(column.in_(ids))
+    if branch_id:
+        stmt = stmt.where(column == branch_id)
     return stmt
 
 
-def profit_and_loss(actor, *, branch_id=None, date_from, date_to):
+def invoice_conditions(user_id=None, order_type="", method=""):
+    """Extra WHERE conditions on Invoice for the employee / order-type / payment-method filters.
+
+    Written as sub-selects so they can be added to any query that already involves Invoice
+    without changing its joins.
+    """
+    conds = []
+    if user_id:
+        conds.append(Invoice.order_id.in_(db.select(Order.id).where(Order.server_id == user_id)))
+    if order_type:
+        conds.append(Invoice.order_id.in_(db.select(Order.id).where(Order.order_type == order_type)))
+    if method:
+        conds.append(Invoice.id.in_(db.select(Payment.invoice_id).where(Payment.method == method)))
+    return conds
+
+
+def refund_invoice_condition(invoice_conds):
+    """The same filters, expressed for the refunds of those invoices."""
+    if not invoice_conds:
+        return []
+    return [Refund.invoice_id.in_(db.select(Invoice.id).where(*invoice_conds))]
+
+
+def profit_and_loss(actor, *, branch_id=None, date_from, date_to, invoice_conds=()):
     inv_stmt = _branch_filter(
         db.select(db.func.coalesce(db.func.sum(Invoice.total), 0),
                  db.func.coalesce(db.func.sum(Invoice.cogs_total), 0),
                  db.func.coalesce(db.func.sum(Invoice.discount_total), 0),
                  db.func.coalesce(db.func.sum(Invoice.tax_total), 0),
                  db.func.count(Invoice.id))
-        .where(db.func.date(Invoice.created_at) >= date_from, db.func.date(Invoice.created_at) <= date_to),
+        .where(db.func.date(Invoice.created_at) >= date_from, db.func.date(Invoice.created_at) <= date_to,
+              *invoice_conds),
         Invoice.branch_id, actor, branch_id)
     gross_sales, cogs, discounts, tax, order_count = db.session.execute(inv_stmt).one()
+    ref_conds = refund_invoice_condition(invoice_conds)
 
     ref_stmt = _branch_filter(
         db.select(db.func.coalesce(db.func.sum(Refund.total_amount), 0))
-        .where(db.func.date(Refund.created_at) >= date_from, db.func.date(Refund.created_at) <= date_to),
+        .where(db.func.date(Refund.created_at) >= date_from, db.func.date(Refund.created_at) <= date_to,
+              *ref_conds),
         Refund.branch_id, actor, branch_id)
     refunds = db.session.scalar(ref_stmt) or 0
 
     restocked_stmt = (db.select(db.func.coalesce(db.func.sum(RefundLine.restocked_cost), 0))
                       .join(Refund).where(db.func.date(Refund.created_at) >= date_from,
-                                         db.func.date(Refund.created_at) <= date_to))
+                                         db.func.date(Refund.created_at) <= date_to, *ref_conds))
     restocked_stmt = _branch_filter(restocked_stmt, Refund.branch_id, actor, branch_id)
     restocked_cost = db.session.scalar(restocked_stmt) or 0
 
@@ -74,27 +105,28 @@ def profit_and_loss(actor, *, branch_id=None, date_from, date_to):
     }
 
 
-def payment_method_breakdown(actor, *, branch_id=None, date_from, date_to):
+def payment_method_breakdown(actor, *, branch_id=None, date_from, date_to, invoice_conds=()):
     stmt = (db.select(Payment.method, db.func.sum(Payment.amount)).join(Invoice)
            .where(db.func.date(Invoice.created_at) >= date_from,
-                 db.func.date(Invoice.created_at) <= date_to)
+                 db.func.date(Invoice.created_at) <= date_to, *invoice_conds)
            .group_by(Payment.method).order_by(Payment.method))
     stmt = _branch_filter(stmt, Invoice.branch_id, actor, branch_id)
     return list(db.session.execute(stmt).all())
 
 
-def daily_closing(actor, *, branch_id=None, on_date):
-    pl = profit_and_loss(actor, branch_id=branch_id, date_from=on_date, date_to=on_date)
-    methods = payment_method_breakdown(actor, branch_id=branch_id, date_from=on_date, date_to=on_date)
+def closing_range(actor, *, branch_id=None, date_from, date_to):
+    """Sales, payments, cash registers and wastage for a day or a range of days."""
+    pl = profit_and_loss(actor, branch_id=branch_id, date_from=date_from, date_to=date_to)
+    methods = payment_method_breakdown(actor, branch_id=branch_id, date_from=date_from, date_to=date_to)
 
-    sessions_stmt = db.select(CashRegisterSession).where(
-        db.func.date(CashRegisterSession.opened_at) == on_date)
+    opened = db.func.date(CashRegisterSession.opened_at)
+    sessions_stmt = db.select(CashRegisterSession).where(opened >= date_from, opened <= date_to)
     sessions_stmt = _branch_filter(sessions_stmt, CashRegisterSession.branch_id, actor, branch_id)
     sessions = list(db.session.scalars(sessions_stmt))
 
+    moved = db.func.date(StockMovement.created_at)
     wastage_stmt = (db.select(db.func.coalesce(db.func.sum(StockMovement.qty * StockMovement.unit_cost), 0))
-                    .where(StockMovement.movement_type == "wastage",
-                          db.func.date(StockMovement.created_at) == on_date))
+                    .where(StockMovement.movement_type == "wastage", moved >= date_from, moved <= date_to))
     wastage_stmt = _branch_filter(wastage_stmt, StockMovement.branch_id, actor, branch_id)
     wastage_cost = money(-(db.session.scalar(wastage_stmt) or 0))
 
@@ -102,12 +134,15 @@ def daily_closing(actor, *, branch_id=None, on_date):
             "wastage_cost": wastage_cost}
 
 
-def sales_by_employee(actor, *, branch_id=None, date_from, date_to):
-    from app.models.pos import Order
+def daily_closing(actor, *, branch_id=None, on_date):
+    return closing_range(actor, branch_id=branch_id, date_from=on_date, date_to=on_date)
+
+
+def sales_by_employee(actor, *, branch_id=None, date_from, date_to, invoice_conds=()):
     stmt = (db.select(Order.server_id, db.func.count(Invoice.id), db.func.sum(Invoice.total))
            .join(Invoice, Invoice.order_id == Order.id)
            .where(db.func.date(Invoice.created_at) >= date_from,
-                 db.func.date(Invoice.created_at) <= date_to)
+                 db.func.date(Invoice.created_at) <= date_to, *invoice_conds)
            .group_by(Order.server_id).order_by(db.func.sum(Invoice.total).desc()))
     stmt = _branch_filter(stmt, Order.branch_id, actor, branch_id)
     rows = db.session.execute(stmt).all()

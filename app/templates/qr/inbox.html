@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}QR orders{% endblock %}
+{% block content %}
+<meta http-equiv="refresh" content="30">
+<div class="page-head"><div><h1>QR orders</h1><p>Orders customers placed from their phones. This page refreshes every 30 seconds.</p></div></div>
+{% if not enabled %}<div class="banner">The QR menu is switched off, so customers can't use their codes. Turn it on in Settings → QR menu.</div>{% endif %}
+{% if calls %}<div class="card"><h2>Table calls</h2>
+  {% for c in calls %}<div style="display:flex;justify-content:space-between;align-items:center;padding:.3rem 0">
+    <span><strong>{{ c.table.name }}</strong> — {{ 'wants a waiter' if c.kind == 'waiter' else 'wants the bill' }} <span class="muted small">({{ c.created_at|dt }})</span></span>
+    <form method="post" action="{{ url_for('qr.handle_call', call_id=c.id) }}">{{ csrf() }}<button class="btn sm primary" type="submit">Done</button></form></div>{% endfor %}</div>{% endif %}
+<div class="card"><h2>Waiting for approval ({{ pending|length }})</h2>
+{% for qr in pending %}{% set shown, now = totals[qr.id] %}
+  <div style="border-top:1px solid var(--line);padding:.7rem 0">
+    <div style="display:flex;justify-content:space-between"><strong>{{ qr.table.name }}</strong><span class="muted small">{{ qr.created_at|dt }}</span></div>
+    <ul style="margin:.3rem 0;padding-left:1.1rem">{% for l in qr.lines %}<li>{{ l.quantity|int }} × {{ l.item_name }}{% if l.modifiers %} <span class="muted small">({{ l.modifiers|map(attribute='name')|join(', ') }})</span>{% endif %}</li>{% endfor %}</ul>
+    {% if qr.customer_note %}<p class="small" style="margin:.2rem 0"><strong>Note:</strong> {{ qr.customer_note }}</p>{% endif %}
+    <p class="small muted" style="margin:.2rem 0">Customer saw {{ shown }}{% if now != shown %} — <strong style="color:#8A5A00">prices have changed since; it will be charged at today's {{ now }}</strong>{% endif %}</p>
+    <div class="actions">
+      <form method="post" action="{{ url_for('qr.accept', qr_id=qr.id) }}">{{ csrf() }}<button class="btn primary" type="submit">Accept</button></form>
+      <form method="post" action="{{ url_for('qr.reject', qr_id=qr.id) }}" style="display:flex;gap:.4rem">{{ csrf() }}<input name="reason" placeholder="Reason (optional)" maxlength="255"><button class="btn danger" type="submit">Decline</button></form>
+    </div></div>
+{% else %}<p class="muted">Nothing waiting.</p>{% endfor %}</div>
+{% if recent %}<div class="card"><h2>Recently handled</h2><div class="table-wrap"><table><thead><tr><th>When</th><th>Table</th><th>Result</th><th>Items</th></tr></thead><tbody>
+{% for qr in recent %}<tr><td class="small">{{ qr.created_at|dt }}</td><td>{{ qr.table.name }}</td>
+  <td><span class="pill {{ 'ok' if qr.status == 'accepted' else 'bad' }}">{{ qr.status }}</span>{% if qr.reject_reason %} <span class="muted small">{{ qr.reject_reason }}</span>{% endif %}</td>
+  <td class="small">{{ qr.lines|length }} line{{ '' if qr.lines|length == 1 else 's' }}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
+{% endblock %}

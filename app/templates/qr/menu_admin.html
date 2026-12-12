@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}QR menu{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>QR menu</h1><p>Choose what customers can see and order. Nothing is published until you tick it.</p></div></div>
+{% if not enabled %}<div class="banner">The QR menu is switched off. Turn it on in Settings → QR menu.</div>{% endif %}
+<div class="table-wrap"><table><thead><tr><th>Item</th><th class="num">Price</th><th>Shown</th><th>Sold out</th><th>Description for customers</th><th></th></tr></thead><tbody>
+{% for i in items %}<tr><form method="post" action="{{ url_for('qr.set_menu', item_id=i.id) }}">{{ csrf() }}
+  <td>{{ i.name }}</td><td class="num">{{ i.selling_price }}</td>
+  <td><input type="checkbox" name="visible" aria-label="Show {{ i.name }}" {% if i.menu_visible %}checked{% endif %}></td>
+  <td><input type="checkbox" name="sold_out" aria-label="{{ i.name }} sold out" {% if i.menu_sold_out %}checked{% endif %}></td>
+  <td><input name="description" maxlength="300" value="{{ i.menu_description or '' }}" style="width:100%"></td>
+  <td><button class="btn sm" type="submit">Save</button></td></form></tr>
+{% else %}<tr><td colspan="6" class="empty">No sellable items yet. Give an item a selling price first.</td></tr>{% endfor %}</tbody></table></div>
+{% endblock %}

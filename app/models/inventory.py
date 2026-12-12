@@ -74,6 +74,10 @@ class InventoryItem(TimestampMixin, db.Model):
     station_id: Mapped[int | None] = mapped_column(
         ForeignKey("kitchen_stations.id", ondelete="SET NULL")
     )  # which kitchen station prepares this item, if any
+    # QR menu: opt-in, so nothing is published to customers until someone chooses to
+    menu_visible: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    menu_sold_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    menu_description: Mapped[str | None] = mapped_column(String(300))
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     description: Mapped[str | None] = mapped_column(Text)
 

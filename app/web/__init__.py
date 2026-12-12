@@ -16,8 +16,10 @@ def register_web(app: Flask) -> None:
         items,
         kitchen,
         locations,
+        menu,
         orders,
         purchases,
+        qr,
         recipes,
         refunds,
         reports,
@@ -31,5 +33,5 @@ def register_web(app: Flask) -> None:
 
     for module in (auth, home, users, roles, branches, settings, audit, categories, items,
                   locations, stock, recipes, suppliers, purchases, floors, customers, orders, cash,
-                  kitchen, refunds, reservations, expenses, hr, reports):
+                  kitchen, refunds, reservations, expenses, hr, reports, menu, qr):
         app.register_blueprint(module.bp)

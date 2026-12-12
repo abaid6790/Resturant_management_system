@@ -276,6 +276,92 @@ instead of an error. It exists because query-string and form dates were reaching
 strings, which PostgreSQL rejects against DATE columns (a 500). It is applied inside the service
 functions, so every caller is covered rather than each view remembering to convert.
 
+## ADR-035 One report registry, one renderer, one exporter — Accepted (Phase 8)
+Every report is a registered function `(actor, Filters) -> rows` plus column metadata
+(`app/services/report_defs.py`). The web layer renders, searches, sorts, paginates and exports ANY of
+them identically (HTML, print, CSV, Excel, PDF via `report_export.py`), so adding a report never means
+writing export code, and a report cannot forget branch scoping or the permission check. Reports are
+live aggregations over the transactional tables (no summary tables to drift), and tests reconcile
+them to invoices, the P&L and the stock ledger.
+Honest limitation: aggregate reports are small, but ledger-style reports (stock movements, supplier
+and customer ledgers) load every row in the filtered date range and paginate in memory. That is fine
+for a restaurant's normal date ranges; a very long range on a very busy branch should move that
+pagination into SQL (LIMIT/OFFSET), which the registry shape makes a contained change.
+
+## ADR-036 Branch filters can only narrow access, never widen it — Accepted (Phase 8, bug fix)
+`reporting._branch_filter` used to return `column == branch_id` on its own whenever a branch was
+requested, so a user could read another branch's figures by putting its id in the query string. It
+now ALWAYS applies the caller's allowed-branch restriction and lets an explicit branch only narrow
+it. This affected the Phase 7 P&L, daily-closing and employee-sales pages as well as everything
+built on them; a regression test covers all of those plus the dashboard.
+
+## ADR-037 Permissions for reports — Accepted (Phase 8)
+`reports.view` opens operational reports; `reports.financial` (sensitive) is additionally required for
+profit, gross margin, food cost, revenue, tax and stock valuation; `reports.export` is a SEPARATE
+permission to download or print-to-file, and does not grant access to financial reports. The
+dashboard hides profit, expense, margin, food-cost, purchase and supplier-balance cards from users
+without `reports.financial`, instead of showing them and relying on the report links being blocked.
+
+## ADR-038 Exports are safe to open in a spreadsheet — Accepted (Phase 8)
+CSV is written with a UTF-8 byte-order mark so Excel opens it correctly, and Excel/CSV cells that
+begin with `=`, `+`, `-` or `@` are prefixed with an apostrophe, so text a user typed into a name or
+note can never execute as a spreadsheet formula. Excel exports keep real numbers and dates (not
+text), with a totals row, so they can be summed and pivoted.
+
+## ADR-039 What the employee / order-type / payment-method / product filters mean — Accepted (Phase 8)
+- "Employee" on a sales report means the person who rang up the order (`Order.server_id`); on stock,
+  expense, attendance and shift reports it means who recorded the entry or which employee record is
+  linked to that user. A refund follows its original invoice, so filtering by order type or employee
+  moves the refund with the sale it reverses and never leaves it behind.
+- "Payment method" matches invoices that received at least one payment of that method (a split
+  payment appears under each method it used), and the payment-method report itself lists only that
+  method's payments.
+- On the dashboard, any sales-side filter makes expenses, purchases and net profit show "—" instead
+  of a number, because they belong to the whole business; mixing a filtered sales figure with an
+  unfiltered expense total would produce a profit that means nothing.
+- Category/product filters switch the dashboard to order-line figures. Those amounts exclude tax
+  (tax is stored per line), so the page says so, and the daily trend then shows sales only.
+- The Profit by day report deliberately takes no sales-side filters, for the same reason.
+
+## ADR-040 The QR menu is a public surface, so it is built to assume hostile input — Accepted (Phase 9)
+Customer pages (`/m/...`) need no sign-in, so nothing there is trusted:
+- A table is identified only by a 192-bit random token (`qr_token`). Every failure (switched off,
+  unknown, malformed, inactive table or branch) is the same plain 404, so a visitor learns nothing.
+  Tokens are validated against the exact character set and length we generate BEFORE touching the
+  database (a NUL byte in `/m/%00` used to make PostgreSQL raise a 500).
+- The customer never supplies a price. Quantities (1..max), distinct items, field count and note
+  length are bounded server-side; items must be published (`menu_visible`), active, priced and not
+  sold out; modifiers must belong to that item. Publishing is OPT-IN per item.
+- Abuse limits: attempts per table and per address, a cap on waiting orders per table, and repeated
+  failed code lookups block the address. Limits count attempts, so a bad order still uses allowance.
+- Pages are `Cache-Control: no-store` with `Referrer-Policy: no-referrer` (the token is in the URL),
+  and CSRF protection still applies to anonymous POSTs. A customer can only open an order through
+  their own table's code plus the order's own random id.
+- Audit entries for customer actions are recorded under the username `qr-guest`.
+Known limits, stated plainly: anyone who can see or photograph a table's code can order from that
+table (inherent to QR ordering; approval-by-default, the pending cap, rate limits and "New code"
+are the mitigations); limiters are per-process memory keyed on IP, so guests sharing one NAT/proxy
+address share an allowance; traffic is plain HTTP until Phase 10 adds TLS guidance.
+
+## ADR-041 A QR order is a request until staff accept it — Accepted (Phase 9)
+A customer's submission is stored as a `QrOrder` (+ lines with a display snapshot of the prices they
+saw). It becomes a real `Order` only on acceptance, via the same `add_line()` and kitchen firing the
+till uses, so pricing, modifiers, tax and stock behave identically and nothing is duplicated. If a
+price changed meanwhile, the inbox warns staff and the order is charged at today's price. With
+`qr.require_approval` off, the same acceptance runs immediately and is attributed to no user. The order
+is opened by a small QR-specific path (not `start_order`) because that function filters by the
+ACTING user's branches, which an anonymous visitor does not have. QR orders land on the table's
+existing open bill if there is one, otherwise a new dine-in order served from the branch's kitchen
+location (first active location if it has no kitchen).
+
+## ADR-042 Locked rows must be re-read with populate_existing — Accepted (Phase 9, bug fix)
+Accept/Reject/Cancel lock the QR order row (`SELECT ... FOR UPDATE OF qr_orders`, scoped so the join to
+the table isn't locked). The first version still let two staff accept the same order at once: the
+request had already loaded the order as "pending", and SQLAlchemy does not overwrite an already-loaded
+object with the fresher locked read unless told to. `_locked()` now uses `populate_existing`, a
+deterministic regression test reproduces the stale state, and a live three-round concurrent test
+confirmed exactly one acceptance each time. Any future "lock, then check status" code must do the same.
+
 ## Open questions (needed before the phase noted)
 | Question | Needed by |
 |---|---|

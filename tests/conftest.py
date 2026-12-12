@@ -34,6 +34,8 @@ def clean(db_app):
         db.session.commit()
     db_app.extensions.pop("setup_done", None)
     db_app.extensions["login_limiter"].clear()
+    for limiter in db_app.extensions.get("qr_limiters", {}).values():  # QR abuse limits are per-process
+        limiter.clear()
     return db_app
 
 

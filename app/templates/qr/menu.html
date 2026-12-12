@@ -1,0 +1,30 @@
+{% extends "qr/public_base.html" %}{% from "macros.html" import csrf with context %}
+{% block title %}Menu{% endblock %}
+{% block content %}
+{% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+<div class="help">
+  <form method="post" action="{{ url_for('menu.call', token=table.qr_token) }}">{{ csrf() }}<input type="hidden" name="kind" value="waiter"><button class="btn" type="submit">Call a waiter</button></form>
+  <form method="post" action="{{ url_for('menu.call', token=table.qr_token) }}">{{ csrf() }}<input type="hidden" name="kind" value="bill"><button class="btn" type="submit">Request the bill</button></form>
+</div>
+<p class="muted">Prices are shown before any tax or service charge.{% if approval %} A member of staff will confirm your order before it goes to the kitchen.{% endif %}</p>
+{% if groups %}
+<form method="post" action="{{ url_for('menu.place', token=table.qr_token) }}">{{ csrf() }}
+  {% for g in groups %}<h2>{{ g.category }}</h2>
+    {% for i in g['items'] %}<div class="item {{ 'soldout' if i.sold_out }}">
+      <div class="row"><div><div class="name">{{ i.name }}</div>{% if i.description %}<p class="desc">{{ i.description }}</p>{% endif %}</div>
+        <div class="price">{{ i.price }}</div></div>
+      {% if i.sold_out %}<p style="margin:.4rem 0 0"><span class="pill bad">Sold out</span></p>
+      {% else %}
+        {% if i.modifiers %}<div class="mods">{% for m in i.modifiers %}<label><input type="checkbox" name="mod_{{ i.id }}" value="{{ m.id }}" {% if m.id|string in form.getlist('mod_' ~ i.id) %}checked{% endif %}> {{ m.name }}{% if m.price_delta > 0 %} (+{{ m.price_delta }}){% endif %}</label>{% endfor %}</div>{% endif %}
+        <div class="qty"><label for="qty_{{ i.id }}" class="muted">Quantity</label>
+          <input id="qty_{{ i.id }}" type="number" inputmode="numeric" min="0" max="99" name="qty_{{ i.id }}" value="{{ form.get('qty_' ~ i.id, '0') }}"></div>
+      {% endif %}
+    </div>{% endfor %}
+  {% endfor %}
+  <h2>Anything we should know?</h2>
+  <textarea name="note" maxlength="255" placeholder="Allergies, no onions, …">{{ form.get('note', '') }}</textarea>
+  <p style="margin-top:1rem"><button class="btn primary" type="submit">Place order</button></p>
+</form>
+{% else %}<p>The menu isn't available right now. Please ask a member of staff.</p>{% endif %}
+{% endblock %}

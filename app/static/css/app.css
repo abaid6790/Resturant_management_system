@@ -116,3 +116,21 @@ dialog::backdrop{background:rgba(20,48,42,.45)}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{.side,.top,.toasts,.actions,.filters{display:none!important}.app{display:block}}
+
+/* dashboard */
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.7rem;margin-bottom:1rem}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.7rem .9rem}
+.kpi .label{color:var(--muted);font-size:.82rem}
+.kpi .value{font-size:1.35rem;font-weight:650;font-variant-numeric:tabular-nums;margin-top:.1rem}
+.kpi .sub{color:var(--muted);font-size:.78rem}
+.kpi.warn{border-color:#E8C27A;background:var(--warn-bg)} .kpi.bad{border-color:#E7B5B0;background:var(--danger-bg)}
+.kpi a{text-decoration:none;color:inherit;display:block}
+.bars{display:flex;align-items:flex-end;gap:3px;height:130px;padding:.4rem 0;border-bottom:1px solid var(--line)}
+.bars .day{flex:1;display:flex;align-items:flex-end;gap:1px;height:100%;min-width:6px}
+.bars .b{flex:1;border-radius:2px 2px 0 0;min-height:1px}
+.bars .sales{background:var(--accent)} .bars .profit{background:#7FB7A4} .bars .profit.neg{background:var(--danger)}
+.legend{display:flex;gap:1rem;font-size:.82rem;color:var(--muted);margin-top:.4rem}
+.legend i{display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.3rem;vertical-align:-1px}
+th a{color:inherit;text-decoration:none} th a:hover{text-decoration:underline}
+tfoot td{font-weight:650;background:#F8FAF7;border-top:2px solid var(--line)}
+.bars .expense{background:#C8893A}
